@@ -53,7 +53,7 @@ Licence du projet : **GPL-3.0-only**. Les licences MIT, Apache-2.0, ISC, BSD-3-C
 - **Slint 1.19 exige Rust ≥ 1.95.** Le rustc de Debian 13 (1.85) ne suffit pas, donc rustup est nécessaire sur le poste de développement. Version épinglée dans `rust-toolchain.toml`.
 - Paquets système de compilation (Debian 13) : `build-essential pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev libegl-dev`. Sur ce poste, tous sont installés (vérifié le 2026-12-02), avec Rust 1.100.1.
 - Exécution (AppImage) : libxkbcommon, libwayland-client, libX11/libxcb, fontconfig, libEGL/libGL sont chargés dynamiquement et présents sur tout bureau Linux. Le moteur de rendu logiciel de Slint sert de repli sans GPU.
-- glibc : construit sur Debian 13 ; le binaire n'exige que GLIBC_2.35 (les symboles 2.39 de la bibliothèque standard sont facultatifs). Debian 12 et 13, Ubuntu 22.04+, Fedora 36+, Arch : compatibles d'après les symboles requis (testé sur Debian 13 et Fedora le 2026-12-07 ; autres distributions non testées).
+- glibc : construit sur Debian 13 ; le binaire exige GLIBC_2.38 (`fmod`/`fmodf`, nouvelle version de symbole sur x86_64 ; les symboles 2.39 de la bibliothèque standard sont facultatifs). Debian 13, Ubuntu 24.04+, Fedora 39+, Arch : compatibles d'après les symboles requis (testé sur Debian 13 et Fedora le 2026-12-07 ; autres distributions non testées).
 - AppImage : runtime type 2 officiel (statique, FUSE 3 intégré, MIT), version `20251108` épinglée par SHA-256 dans `packaging/build-appimage.sh`. Sans FUSE : `--appimage-extract-and-run`.
 
 ## Installation de la toolchain (à exécuter par l'utilisateur)

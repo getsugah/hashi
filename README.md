@@ -32,7 +32,7 @@ chmod +x Hashi-0.1.0-x86_64.AppImage
 ./Hashi-0.1.0-x86_64.AppImage            # fenêtre ; même commandes que hashi (ex. ./Hashi-….AppImage diag)
 ```
 
-Aucune installation ni droits administrateur. Prérequis : Linux x86_64, glibc ≥ 2.35 (Debian 12, Ubuntu 22.04 et plus récents), bureau Wayland ou X11. Le démarrage automatique (Paramètres) enregistre le chemin de l'AppImage : ne la déplacez pas ensuite, ou réactivez-le. Construction : `packaging/build-appimage.sh`.
+Aucune installation ni droits administrateur. Prérequis : Linux x86_64, glibc ≥ 2.38 (Debian 13, Ubuntu 24.04, Fedora 39 et plus récents), bureau Wayland ou X11. Le démarrage automatique (Paramètres) enregistre le chemin de l'AppImage : ne la déplacez pas ensuite, ou réactivez-le. Construction : `packaging/build-appimage.sh`.
 
 ## Compilation et essai
 
