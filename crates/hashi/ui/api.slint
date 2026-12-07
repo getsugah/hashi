@@ -1,0 +1,216 @@
+// Données et actions échangées avec le code Rust.
+
+export struct ShareItem {
+    id: string,
+    name: string,
+    path: string,
+    writable: bool,
+    enabled: bool,
+    active: bool,
+    error: string,
+}
+
+export struct PeerItem {
+    id: string,
+    name: string,
+    online: bool,
+    reachable: bool,
+    trusted: bool,
+    // Nombre de dossiers partagés accessibles (-1 : inconnu).
+    shares: int,
+}
+
+export struct TrustedItem {
+    id: string,
+    name: string,
+    online: bool,
+}
+
+export struct TransferItem {
+    id: int,
+    // "download", "upload" ou "send"
+    kind: string,
+    label: string,
+    peer: string,
+    // "queued", "scanning", "running", "done", "failed", "cancelled"
+    state: string,
+    progress: float,
+    detail: string,
+    error: string,
+    can-open: bool,
+}
+
+export struct RemoteShareItem {
+    id: string,
+    name: string,
+    writable: bool,
+}
+
+export struct EntryItem {
+    name: string,
+    // "dir", "file", "symlink", "partial", "other"
+    kind: string,
+    size: string,
+    date: string,
+    selected: bool,
+}
+
+export struct DiagPeer {
+    id: string,
+    name: string,
+    // Situation courante : « en ligne, confiance », etc.
+    state: string,
+    // Résultat du dernier test
+    result: string,
+    ok: bool,
+    tested: bool,
+    testing: bool,
+}
+
+export struct Crumb {
+    label: string,
+    path: string,
+}
+
+export struct PairingInfo {
+    session: string,
+    peer: string,
+    code: string,
+    incoming: bool,
+    waiting: bool,
+}
+
+export struct Prompt {
+    // "mkdir" ou "rename"
+    action: string,
+    title: string,
+    label: string,
+    value: string,
+    target: string,
+}
+
+export struct Confirm {
+    // "delete", "revoke", "remove-share", "quit"
+    action: string,
+    title: string,
+    message: string,
+    button: string,
+    target: string,
+}
+
+export global Api {
+    // État du moteur
+    in property <bool> engine-ok: true;
+    in property <string> engine-message;
+    in property <string> hostname;
+    in property <string> instance-short;
+    in property <string> port;
+    in property <string> networks;
+    in property <string> version;
+
+    // Partages locaux
+    in property <[ShareItem]> shares;
+    in property <string> inbox;
+
+    // Ordinateurs
+    in property <[PeerItem]> peers;
+    in property <[TrustedItem]> trusted;
+
+    // Transferts
+    in property <[TransferItem]> transfers;
+    in property <int> active-transfers;
+
+    // Explorateur distant
+    in property <string> ex-peer-id;
+    in property <string> ex-peer;
+    in property <string> ex-share-id;
+    in property <string> ex-share;
+    in property <bool> ex-writable;
+    in property <string> ex-path;
+    in property <[Crumb]> ex-crumbs;
+    in property <[RemoteShareItem]> ex-shares;
+    in property <[EntryItem]> ex-entries;
+    in property <int> ex-selected;
+    in property <bool> ex-loading;
+    in property <string> ex-error;
+
+    // Dialogues
+    in property <bool> first-run;
+    in property <bool> pairing-visible;
+    in property <PairingInfo> pairing;
+    in property <bool> prompt-visible;
+    in property <Prompt> prompt;
+    in property <bool> confirm-visible;
+    in property <Confirm> confirm;
+    in property <string> toast;
+    in property <bool> toast-error;
+
+    // Paramètres
+    in property <int> theme-mode;
+    in property <bool> autostart;
+    in property <bool> notifications: true;
+
+    // Diagnostic
+    in property <bool> diag-loading;
+    in property <string> diag-status;
+    in property <string> diag-networks;
+    in property <string> diag-firewall;
+    in property <string> diag-firewall-summary;
+    // "unknown", "ok" ou "blocked"
+    in property <string> diag-inbound-state;
+    in property <string> diag-inbound;
+    in property <string> diag-commands-add;
+    in property <string> diag-commands-remove;
+    in property <string> diag-commands-note;
+    in property <string> diag-report;
+    in property <[string]> diag-errors;
+    in property <[DiagPeer]> diag-peers;
+
+    // Navigation demandée par le code Rust (-1 : aucune)
+    in-out property <int> page;
+
+    callback restart-engine();
+
+    callback add-share();
+    callback create-default-share();
+    callback skip-first-run();
+    callback set-share-enabled(string, bool);
+    callback set-share-writable(string, bool);
+    callback remove-share(string);
+    callback open-local(string);
+    callback change-inbox();
+
+    callback pair(string);
+    callback pairing-respond(string, bool);
+    callback revoke(string);
+    callback browse(string);
+    callback send-files(string);
+    callback send-folder(string);
+
+    callback open-share(string);
+    callback navigate(string);
+    callback open-entry(int);
+    callback toggle-entry(int);
+    callback refresh-explorer();
+    callback download-selected(bool);
+    callback upload-files();
+    callback upload-folder();
+    callback ask-mkdir();
+    callback ask-rename();
+    callback ask-delete();
+
+    callback cancel-transfer(int);
+    callback open-transfer(int);
+    callback clear-transfers();
+
+    callback prompt-done(bool, string);
+    callback confirm-done(bool);
+    callback set-theme(int);
+    callback set-autostart(bool);
+    callback set-notifications(bool);
+    callback open-diagnostic();
+    callback refresh-diagnostic();
+    callback test-peer(string);
+    callback copied();
+    callback quit-hashi();
+}

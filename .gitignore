@@ -1,0 +1,9 @@
+/target
+/assets/logo/tools/logotool/target
+
+# Documents internes (gardés en local)
+/docs/PHASE*.md
+/docs/CAHIER_DES_CHARGES.md
+/docs/RISQUES.md
+/AGENTS.md
+/docs/PLAN.md

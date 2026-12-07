@@ -1,0 +1,931 @@
+import { Button, CheckBox, ComboBox, ListView, ProgressIndicator, ScrollView, Spinner, Switch } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Badge, Card, EmptyState, Icon, IconButton, PageHeader } from "widgets.slint";
+import { Api, EntryItem, PeerItem, ShareItem, TransferItem } from "api.slint";
+
+// ---------- Mes dossiers partagés ----------
+
+component ShareRow inherits Card {
+    in property <ShareItem> share;
+    height: row.preferred-height;
+    row := VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                background: Theme.accent-soft;
+                Icon { name: "folder"; color: Theme.accent; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: share.name;
+                        font-weight: 600;
+                        color: Theme.text;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+                Text {
+                    text: share.path;
+                    color: Theme.muted;
+                    font-size: Theme.font-small;
+                    overflow: elide;
+                }
+            }
+            Badge {
+                cross-axis-self-alignment: center;
+                text: !share.enabled ? @tr("Désactivé") : share.active ? @tr("Partagé") : @tr("Inaccessible");
+                tint: !share.enabled ? Theme.muted : share.active ? Theme.success : Theme.danger;
+            }
+            IconButton {
+                cross-axis-self-alignment: center;
+                icon: "open";
+                tooltip: @tr("Ouvrir le dossier");
+                clicked => { Api.open-local(share.path); }
+            }
+            IconButton {
+                cross-axis-self-alignment: center;
+                icon: "trash";
+                tooltip: @tr("Ne plus partager");
+                clicked => { Api.remove-share(share.id); }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 54px;
+            spacing: 24px;
+            Switch {
+                text: @tr("Partagé");
+                checked: share.enabled;
+                toggled => { Api.set-share-enabled(share.id, self.checked); }
+            }
+            Switch {
+                text: @tr("Autoriser les modifications");
+                checked: share.writable;
+                toggled => { Api.set-share-writable(share.id, self.checked); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if share.error != "": Text {
+            text: share.error;
+            color: Theme.danger;
+            font-size: Theme.font-small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component SharesPage inherits VerticalLayout {
+    padding: 28px;
+    spacing: 18px;
+    PageHeader {
+        title: @tr("Mes dossiers partagés");
+        subtitle: @tr("Vos ordinateurs de confiance peuvent consulter ces dossiers. Lecture seule, sauf si vous autorisez les modifications.");
+        Button {
+            text: @tr("Ajouter un dossier");
+            primary: true;
+            clicked => { Api.add-share(); }
+        }
+    }
+    if Api.shares.length == 0: EmptyState {
+        vertical-stretch: 1;
+        icon: "folder";
+        title: @tr("Aucun dossier partagé");
+        message: @tr("Ajoutez un dossier pour le rendre accessible à vos autres ordinateurs. Vous pouvez aussi utiliser Hashi uniquement pour consulter les dossiers des autres.");
+    }
+    if Api.shares.length > 0: ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 10px;
+            alignment: start;
+            for s in Api.shares: ShareRow { share: s; }
+        }
+    }
+    Card {
+        height: inbox.preferred-height;
+        inbox := HorizontalLayout {
+            padding: 14px;
+            spacing: 14px;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                background: Theme.surface-alt;
+                Icon { name: "inbox"; color: Theme.text; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                alignment: center;
+                Text {
+                    text: @tr("Dossier de réception");
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                Text {
+                    text: @tr("Les fichiers envoyés par vos ordinateurs de confiance arrivent dans {}", Api.inbox);
+                    color: Theme.muted;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+            }
+            IconButton {
+                cross-axis-self-alignment: center;
+                icon: "open";
+                tooltip: @tr("Ouvrir le dossier");
+                clicked => { Api.open-local(Api.inbox); }
+            }
+        }
+    }
+}
+
+// ---------- Ordinateurs ----------
+
+component PeerRow inherits Card {
+    in property <PeerItem> peer;
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: peer.trusted ? Theme.accent-soft : Theme.surface-alt;
+            Icon { name: "computer"; color: peer.trusted ? Theme.accent : Theme.muted; }
+            if peer.online: Rectangle {
+                x: parent.width - 11px;
+                y: parent.height - 11px;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                border-width: 2px;
+                border-color: Theme.surface;
+                background: peer.reachable ? Theme.success : Theme.warning;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: peer.name;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                color: Theme.muted;
+                font-size: Theme.font-small;
+                overflow: elide;
+                text: !peer.online ? @tr("Hors ligne")
+                    : !peer.reachable ? @tr("En ligne · connexion en cours de vérification")
+                    : !peer.trusted ? @tr("En ligne · pas encore associé")
+                    : peer.shares < 0 ? @tr("En ligne · ordinateur de confiance")
+                    : peer.shares == 0 ? @tr("En ligne · ordinateur de confiance · aucun dossier partagé")
+                    : @tr("En ligne · ordinateur de confiance · {n} dossier partagé" | "En ligne · ordinateur de confiance · {n} dossiers partagés" % peer.shares);
+            }
+        }
+        if peer.trusted: Icon {
+            cross-axis-self-alignment: center;
+            name: "shield";
+            color: Theme.success;
+        }
+        if peer.trusted && peer.reachable: IconButton {
+            cross-axis-self-alignment: center;
+            icon: "folder";
+            tooltip: @tr("Envoyer un dossier");
+            clicked => { Api.send-folder(peer.id); }
+        }
+        if peer.trusted && peer.reachable: Button {
+            cross-axis-self-alignment: center;
+            text: @tr("Envoyer des fichiers…");
+            clicked => { Api.send-files(peer.id); }
+        }
+        if peer.trusted && peer.reachable: Button {
+            cross-axis-self-alignment: center;
+            text: @tr("Parcourir");
+            primary: true;
+            enabled: peer.shares != 0;
+            clicked => { Api.browse(peer.id); }
+        }
+        if !peer.trusted && peer.reachable: Button {
+            cross-axis-self-alignment: center;
+            text: @tr("Associer");
+            primary: true;
+            clicked => { Api.pair(peer.id); }
+        }
+    }
+}
+
+export component ComputersPage inherits VerticalLayout {
+    padding: 28px;
+    spacing: 18px;
+    PageHeader {
+        title: @tr("Ordinateurs");
+        subtitle: @tr("Ordinateurs Hashi de votre réseau local. Associez-les une fois pour échanger des fichiers.");
+    }
+    if Api.peers.length == 0: EmptyState {
+        vertical-stretch: 1;
+        icon: "computer";
+        title: @tr("Aucun autre ordinateur détecté");
+        message: @tr("Lancez Hashi sur un autre ordinateur connecté au même réseau. Il apparaîtra ici automatiquement.");
+    }
+    if Api.peers.length > 0: ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 10px;
+            alignment: start;
+            for p in Api.peers: PeerRow { peer: p; }
+        }
+    }
+}
+
+// ---------- Transferts ----------
+
+component TransferRow inherits Card {
+    in property <TransferItem> item;
+    property <bool> active: item.state == "queued" || item.state == "scanning" || item.state == "running";
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: Theme.surface-alt;
+            Icon {
+                name: item.kind == "download" ? "download" : item.kind == "send" ? "send" : "upload";
+                color: item.state == "failed" ? Theme.danger : Theme.accent;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: item.label;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: item.kind == "download" ? @tr("depuis {}", item.peer) : @tr("vers {}", item.peer);
+                    color: Theme.muted;
+                    font-size: Theme.font-small;
+                }
+            }
+            if active: ProgressIndicator {
+                progress: item.progress;
+                indeterminate: item.state != "running";
+            }
+            Text {
+                text: item.state == "failed" ? item.error : item.detail;
+                color: item.state == "failed" ? Theme.danger : Theme.muted;
+                font-size: Theme.font-small;
+                wrap: word-wrap;
+            }
+        }
+        if !active: Badge {
+            cross-axis-self-alignment: center;
+            text: item.state == "done" ? @tr("Terminé") : item.state == "cancelled" ? @tr("Annulé") : @tr("Échec");
+            tint: item.state == "done" ? Theme.success : item.state == "cancelled" ? Theme.muted : Theme.danger;
+        }
+        if item.can-open: IconButton {
+            cross-axis-self-alignment: center;
+            icon: "open";
+            tooltip: @tr("Afficher les fichiers");
+            clicked => { Api.open-transfer(item.id); }
+        }
+        if active: IconButton {
+            cross-axis-self-alignment: center;
+            icon: "close";
+            tooltip: @tr("Annuler");
+            clicked => { Api.cancel-transfer(item.id); }
+        }
+    }
+}
+
+export component TransfersPage inherits VerticalLayout {
+    padding: 28px;
+    spacing: 18px;
+    PageHeader {
+        title: @tr("Transferts");
+        subtitle: @tr("Transferts en cours et récents.");
+        Button {
+            text: @tr("Effacer les transferts terminés");
+            enabled: Api.transfers.length > Api.active-transfers;
+            clicked => { Api.clear-transfers(); }
+        }
+    }
+    if Api.transfers.length == 0: EmptyState {
+        vertical-stretch: 1;
+        icon: "transfers";
+        title: @tr("Aucun transfert");
+        message: @tr("Les fichiers que vous envoyez ou téléchargez apparaîtront ici.");
+    }
+    if Api.transfers.length > 0: ListView {
+        vertical-stretch: 1;
+        for t in Api.transfers: VerticalLayout {
+            padding-bottom: 10px;
+            TransferRow { item: t; }
+        }
+    }
+}
+
+// ---------- Explorateur distant ----------
+
+component EntryRow inherits Rectangle {
+    in property <EntryItem> entry;
+    in property <int> index;
+    height: 44px;
+    border-radius: 8px;
+    background: entry.selected ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Api.toggle-entry(index); }
+        double-clicked => { Api.open-entry(index); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 12px;
+        CheckBox {
+            cross-axis-self-alignment: center;
+            checked: entry.selected;
+            toggled => { Api.toggle-entry(index); }
+        }
+        Icon {
+            cross-axis-self-alignment: center;
+            name: entry.kind == "dir" ? "folder" : entry.kind == "symlink" ? "link" : "file";
+            color: entry.kind == "dir" ? Theme.accent : entry.kind == "file" ? Theme.text : Theme.muted;
+        }
+        Text {
+            text: entry.kind == "partial" ? @tr("{} (incomplet)", entry.name) : entry.name;
+            vertical-alignment: center;
+            color: entry.kind == "dir" || entry.kind == "file" ? Theme.text : Theme.muted;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: entry.size;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            color: Theme.muted;
+            min-width: 80px;
+        }
+        Text {
+            text: entry.date;
+            vertical-alignment: center;
+            color: Theme.muted;
+            min-width: 130px;
+        }
+    }
+}
+
+export component ExplorerPage inherits VerticalLayout {
+    callback back();
+    padding: 28px;
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 10px;
+        IconButton {
+            icon: "back";
+            tooltip: @tr("Retour aux ordinateurs");
+            clicked => { root.back(); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: Api.ex-share == "" ? Api.ex-peer : @tr("{} — {}", Api.ex-peer, Api.ex-share);
+                font-size: Theme.font-title;
+                font-weight: 700;
+                color: Theme.text;
+                overflow: elide;
+            }
+        }
+        if Api.ex-share-id != "" && !Api.ex-writable: Badge {
+            cross-axis-self-alignment: center;
+            text: @tr("Lecture seule");
+            tint: Theme.muted;
+        }
+    }
+
+    // Liste des partages de la machine.
+    if Api.ex-share-id == "": VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 10px;
+        if Api.ex-shares.length == 0 && !Api.ex-loading: EmptyState {
+            icon: "folder";
+            title: @tr("Aucun dossier partagé");
+            message: Api.ex-error != "" ? Api.ex-error : @tr("Cet ordinateur ne partage aucun dossier pour le moment.");
+        }
+        for s in Api.ex-shares: Card {
+            height: 64px;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 14px;
+                Icon { cross-axis-self-alignment: center; name: "folder"; color: Theme.accent; }
+                Text {
+                    text: s.name;
+                    vertical-alignment: center;
+                    font-weight: 600;
+                    color: Theme.text;
+                    horizontal-stretch: 1;
+                }
+                Badge {
+                    cross-axis-self-alignment: center;
+                    text: s.writable ? @tr("Lecture et modification") : @tr("Lecture seule");
+                    tint: s.writable ? Theme.accent : Theme.muted;
+                }
+                Button {
+                    text: @tr("Ouvrir");
+                    primary: true;
+                    clicked => { Api.open-share(s.id); }
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+
+    // Contenu d'un partage.
+    if Api.ex-share-id != "": HorizontalLayout {
+        spacing: 2px;
+        for c[i] in Api.ex-crumbs: HorizontalLayout {
+            spacing: 2px;
+            if i > 0: Icon {
+                cross-axis-self-alignment: center;
+                name: "chevron";
+                width: 14px;
+                height: 14px;
+                color: Theme.muted;
+            }
+            Rectangle {
+                width: crumb.preferred-width + 12px;
+                height: 28px;
+                border-radius: 6px;
+                background: ct.has-hover ? Theme.hover : transparent;
+                crumb := Text {
+                    text: c.label;
+                    color: i == Api.ex-crumbs.length - 1 ? Theme.text : Theme.accent;
+                    font-weight: i == Api.ex-crumbs.length - 1 ? 600 : 400;
+                }
+                ct := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Api.navigate(c.path); }
+                }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if Api.ex-share-id != "": HorizontalLayout {
+        spacing: 8px;
+        Button {
+            text: Api.ex-selected > 0 ? @tr("Télécharger ({})", Api.ex-selected) : @tr("Télécharger");
+            primary: true;
+            enabled: Api.ex-selected > 0;
+            clicked => { Api.download-selected(false); }
+        }
+        Button {
+            text: @tr("Télécharger vers…");
+            enabled: Api.ex-selected > 0;
+            clicked => { Api.download-selected(true); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if Api.ex-writable: Button {
+            text: @tr("Envoyer des fichiers…");
+            clicked => { Api.upload-files(); }
+        }
+        if Api.ex-writable: IconButton {
+            icon: "folder";
+            tooltip: @tr("Envoyer un dossier ici");
+            clicked => { Api.upload-folder(); }
+        }
+        if Api.ex-writable: IconButton {
+            icon: "plus";
+            tooltip: @tr("Nouveau dossier");
+            clicked => { Api.ask-mkdir(); }
+        }
+        if Api.ex-writable: IconButton {
+            icon: "edit";
+            tooltip: @tr("Renommer");
+            enabled: Api.ex-selected == 1;
+            clicked => { Api.ask-rename(); }
+        }
+        if Api.ex-writable: IconButton {
+            icon: "trash";
+            tooltip: @tr("Supprimer");
+            enabled: Api.ex-selected > 0;
+            tint: Theme.danger;
+            clicked => { Api.ask-delete(); }
+        }
+        IconButton {
+            icon: "refresh";
+            tooltip: @tr("Actualiser");
+            clicked => { Api.refresh-explorer(); }
+        }
+    }
+    if Api.ex-share-id != "": Card {
+        vertical-stretch: 1;
+        if Api.ex-entries.length == 0: EmptyState {
+            icon: "folder";
+            title: Api.ex-loading ? @tr("Chargement…") : Api.ex-error != "" ? @tr("Impossible d'afficher ce dossier") : @tr("Dossier vide");
+            message: Api.ex-error;
+        }
+        if Api.ex-entries.length > 0: ListView {
+            for e[i] in Api.ex-entries: EntryRow {
+                entry: e;
+                index: i;
+            }
+        }
+    }
+}
+
+// ---------- Paramètres ----------
+
+component Section inherits Card {
+    in property <string> title;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        Text {
+            text: root.title;
+            font-size: 16px;
+            font-weight: 700;
+            color: Theme.text;
+        }
+        @children
+    }
+}
+
+component InfoLine inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 12px;
+    Text {
+        text: label;
+        color: Theme.muted;
+        min-width: 170px;
+    }
+    Text {
+        text: value;
+        color: Theme.text;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
+    padding: 28px;
+    spacing: 18px;
+    PageHeader {
+        title: @tr("Paramètres");
+        subtitle: "";
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 14px;
+            alignment: start;
+            padding-right: 12px;
+            Section {
+                title: @tr("Apparence");
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: @tr("Thème");
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        min-width: 170px;
+                    }
+                    ComboBox {
+                        width: 220px;
+                        model: [@tr("Système"), @tr("Clair"), @tr("Sombre")];
+                        current-index: Api.theme-mode;
+                        selected => { Api.set-theme(self.current-index); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                InfoLine {
+                    label: @tr("Langue");
+                    value: @tr("Français (l'anglais est prévu)");
+                }
+            }
+            Section {
+                title: @tr("Dossier de réception");
+                Text {
+                    text: @tr("Les fichiers envoyés par vos ordinateurs de confiance y sont déposés sans confirmation, dans un sous-dossier par ordinateur.");
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: Api.inbox;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: @tr("Ouvrir");
+                        clicked => { Api.open-local(Api.inbox); }
+                    }
+                    Button {
+                        text: @tr("Modifier…");
+                        clicked => { Api.change-inbox(); }
+                    }
+                }
+            }
+            Section {
+                title: @tr("Ordinateurs de confiance");
+                if Api.trusted.length == 0: Text {
+                    text: @tr("Aucun ordinateur associé pour le moment.");
+                    color: Theme.muted;
+                }
+                for t in Api.trusted: HorizontalLayout {
+                    spacing: 12px;
+                    Icon {
+                        cross-axis-self-alignment: center;
+                        name: "shield";
+                        color: Theme.success;
+                    }
+                    Text {
+                        text: t.name;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: t.online ? @tr("En ligne") : @tr("Hors ligne");
+                        vertical-alignment: center;
+                        color: Theme.muted;
+                    }
+                    Button {
+                        text: @tr("Retirer");
+                        clicked => { Api.revoke(t.id); }
+                    }
+                }
+            }
+            Section {
+                title: @tr("Démarrage et notifications");
+                Switch {
+                    text: @tr("Lancer Hashi à l'ouverture de session, sans fenêtre");
+                    checked: Api.autostart;
+                    toggled => { Api.set-autostart(self.checked); }
+                }
+                Switch {
+                    text: @tr("Notifications : fichiers reçus, demandes d'association, connexion bloquée");
+                    checked: Api.notifications;
+                    toggled => { Api.set-notifications(self.checked); }
+                }
+            }
+            Section {
+                title: @tr("Diagnostic réseau");
+                Text {
+                    text: @tr("Vérifie le pare-feu et les connexions avec les autres ordinateurs, et propose les commandes adaptées.");
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("Ouvrir le diagnostic");
+                        clicked => { Api.open-diagnostic(); }
+                    }
+                }
+            }
+            Section {
+                title: @tr("Cet ordinateur");
+                InfoLine { label: @tr("Nom sur le réseau"); value: Api.hostname; }
+                InfoLine { label: @tr("Identifiant"); value: Api.instance-short; }
+                InfoLine { label: @tr("Réseaux utilisés"); value: Api.networks; }
+                InfoLine { label: @tr("Port"); value: Api.port; }
+                InfoLine { label: @tr("Version"); value: Api.version; }
+            }
+            Section {
+                title: @tr("Fonctionnement en arrière-plan");
+                Text {
+                    text: @tr("Fermer la fenêtre laisse Hashi actif : vos dossiers restent partagés et vous pouvez recevoir des fichiers.");
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("Quitter complètement Hashi");
+                        clicked => { Api.quit-hashi(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Diagnostic réseau ----------
+
+component CodeBlock inherits Rectangle {
+    in property <string> text;
+    callback copy(string);
+    background: Theme.surface-alt;
+    border-radius: 8px;
+    height: code.preferred-height + 20px;
+    code := Text {
+        x: 12px;
+        y: 10px;
+        width: parent.width - 60px;
+        text: root.text;
+        font-family: "monospace";
+        font-size: 12px;
+        color: Theme.text;
+        wrap: char-wrap;
+    }
+    IconButton {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+        icon: "copy";
+        tooltip: @tr("Copier");
+        clicked => { root.copy(root.text); }
+    }
+}
+
+export component DiagnosticPage inherits VerticalLayout {
+    callback back();
+    padding: 28px;
+    spacing: 14px;
+
+    function copy-text(t: string) {
+        clip.text = t;
+        clip.select-all();
+        clip.copy();
+        clip.clear-selection();
+        Api.copied();
+    }
+
+    clip := TextInput {
+        height: 0px;
+        opacity: 0;
+        read-only: true;
+    }
+
+    HorizontalLayout {
+        spacing: 10px;
+        IconButton {
+            icon: "back";
+            tooltip: @tr("Retour aux paramètres");
+            clicked => { root.back(); }
+        }
+        Text {
+            text: @tr("Diagnostic réseau");
+            font-size: Theme.font-title;
+            font-weight: 700;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if Api.diag-loading: Spinner {
+            cross-axis-self-alignment: center;
+            width: 24px;
+            height: 24px;
+            indeterminate: true;
+        }
+        Button {
+            text: @tr("Copier le rapport anonymisé");
+            enabled: Api.diag-report != "";
+            clicked => { root.copy-text(Api.diag-report); }
+        }
+        IconButton {
+            icon: "refresh";
+            tooltip: @tr("Actualiser");
+            clicked => { Api.refresh-diagnostic(); }
+        }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 14px;
+            alignment: start;
+            padding-right: 12px;
+
+            Section {
+                title: @tr("Connexions entrantes");
+                HorizontalLayout {
+                    spacing: 10px;
+                    Badge {
+                        cross-axis-self-alignment: center;
+                        text: Api.diag-inbound-state == "ok" ? @tr("Fonctionnent") : Api.diag-inbound-state == "blocked" ? @tr("Bloquées") : @tr("Non testées");
+                        tint: Api.diag-inbound-state == "ok" ? Theme.success : Api.diag-inbound-state == "blocked" ? Theme.danger : Theme.muted;
+                    }
+                    Text {
+                        text: Api.diag-inbound;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("Pare-feu : {}", Api.diag-firewall);
+                Text {
+                    text: Api.diag-firewall-summary;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                if Api.diag-commands-add != "": Text {
+                    text: Api.diag-inbound-state == "blocked" ? @tr("Pour autoriser Hashi, exécutez ces commandes dans un terminal (Hashi ne modifie jamais votre pare-feu) :") : @tr("Si d'autres ordinateurs ne parviennent pas à se connecter, ces commandes autorisent Hashi :");
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                if Api.diag-commands-add != "": CodeBlock {
+                    text: Api.diag-commands-add;
+                    copy(t) => { root.copy-text(t); }
+                }
+                if Api.diag-commands-remove != "": Text {
+                    text: @tr("Pour retirer cette autorisation plus tard :");
+                    color: Theme.text;
+                }
+                if Api.diag-commands-remove != "": CodeBlock {
+                    text: Api.diag-commands-remove;
+                    copy(t) => { root.copy-text(t); }
+                }
+                if Api.diag-commands-note != "": Text {
+                    text: Api.diag-commands-note;
+                    color: Theme.muted;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+            }
+
+            Section {
+                title: @tr("Ordinateurs détectés");
+                if Api.diag-peers.length == 0: Text {
+                    text: @tr("Aucun autre ordinateur Hashi détecté sur le réseau local.");
+                    color: Theme.muted;
+                }
+                for p in Api.diag-peers: HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: p.name;
+                            color: Theme.text;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: p.tested ? p.result : p.state;
+                            color: !p.tested ? Theme.muted : p.ok ? Theme.success : Theme.danger;
+                            font-size: Theme.font-small;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Button {
+                        cross-axis-self-alignment: center;
+                        text: p.testing ? @tr("Test…") : @tr("Tester la connexion");
+                        enabled: !p.testing;
+                        clicked => { Api.test-peer(p.id); }
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("Cet ordinateur");
+                Text {
+                    text: Api.diag-status;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: Api.diag-networks;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            if Api.diag-errors.length > 0: Section {
+                title: @tr("Erreurs récentes");
+                for e in Api.diag-errors: Text {
+                    text: e;
+                    color: Theme.muted;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

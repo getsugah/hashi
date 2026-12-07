@@ -1,0 +1,289 @@
+import { Button, LineEdit, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, Modal, NavItem } from "widgets.slint";
+import { Api } from "api.slint";
+import { ComputersPage, DiagnosticPage, ExplorerPage, SettingsPage, SharesPage, TransfersPage } from "pages.slint";
+
+export { Api }
+
+export component AppWindow inherits Window {
+    title: "Hashi";
+    icon: @image-url("../../../assets/icons/hicolor/64x64/apps/hashi.png");
+    preferred-width: 1000px;
+    preferred-height: 680px;
+    min-width: 860px;
+    min-height: 520px;
+    default-font-size: 14px;
+    background: Theme.background;
+
+    // Pages : 0 partages, 1 ordinateurs, 2 transferts, 3 paramètres, 4 explorateur, 5 diagnostic.
+    property <int> page: 0;
+    // « Système » : schéma inconnu, les widgets suivent alors le bureau en direct (y compris s'il
+    // change pendant que Hashi est ouvert).
+    function apply-theme() {
+        Palette.color-scheme = Api.theme-mode == 1 ? ColorScheme.light : Api.theme-mode == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+
+    init => {
+        apply-theme();
+    }
+    changed theme-mode => { apply-theme(); }
+    property <int> theme-mode: Api.theme-mode;
+
+    // Navigation demandée par le code Rust.
+    changed requested => {
+        if requested >= 0 {
+            page = requested;
+            Api.page = -1;
+        }
+    }
+    property <int> requested: Api.page;
+
+    HorizontalLayout {
+        // Barre latérale
+        Rectangle {
+            width: 220px;
+            background: Theme.sidebar;
+            VerticalLayout {
+                padding: 14px;
+                padding-top: 20px;
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-bottom: 18px;
+                    spacing: 10px;
+                    Image {
+                        source: @image-url("../../../assets/icons/hicolor/64x64/apps/hashi.png");
+                        width: 34px;
+                        height: 34px;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: "Hashi";
+                            font-size: 20px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: Api.hostname;
+                            font-size: Theme.font-small;
+                            color: Theme.muted;
+                            overflow: elide;
+                        }
+                    }
+                }
+                NavItem {
+                    icon: "folder";
+                    label: @tr("Mes dossiers");
+                    active: page == 0;
+                    clicked => { page = 0; }
+                }
+                NavItem {
+                    icon: "computer";
+                    label: @tr("Ordinateurs");
+                    active: page == 1 || page == 4;
+                    clicked => { page = 1; }
+                }
+                NavItem {
+                    icon: "transfers";
+                    label: @tr("Transferts");
+                    active: page == 2;
+                    badge: Api.active-transfers;
+                    clicked => { page = 2; }
+                }
+                Rectangle { vertical-stretch: 1; }
+                NavItem {
+                    icon: "settings";
+                    label: @tr("Paramètres");
+                    active: page == 3 || page == 5;
+                    clicked => { page = 3; }
+                }
+            }
+        }
+
+        // Contenu
+        VerticalLayout {
+            horizontal-stretch: 1;
+            if !Api.engine-ok: Rectangle {
+                height: banner.preferred-height;
+                background: Theme.danger.with-alpha(0.15);
+                banner := HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    spacing: 12px;
+                    Text {
+                        text: Api.engine-message;
+                        color: Theme.danger;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: @tr("Relancer Hashi");
+                        clicked => { Api.restart-engine(); }
+                    }
+                }
+            }
+            if page == 0: SharesPage { vertical-stretch: 1; }
+            if page == 1: ComputersPage { vertical-stretch: 1; }
+            if page == 2: TransfersPage { vertical-stretch: 1; }
+            if page == 3: SettingsPage { vertical-stretch: 1; }
+            if page == 4: ExplorerPage {
+                vertical-stretch: 1;
+                back => { page = 1; }
+            }
+            if page == 5: DiagnosticPage {
+                vertical-stretch: 1;
+                back => { page = 3; }
+            }
+        }
+    }
+
+    // Premier lancement
+    if Api.first-run: Modal {
+        title: @tr("Bienvenue dans Hashi");
+        card-width: 480px;
+        Text {
+            text: @tr("Choisissez un dossier à partager avec vos autres ordinateurs. Il sera accessible en lecture seule ; vous pourrez autoriser les modifications plus tard.");
+            wrap: word-wrap;
+            color: Theme.text;
+        }
+        Text {
+            text: @tr("Vous pouvez aussi ignorer cette étape et utiliser Hashi uniquement pour consulter les dossiers des autres.");
+            wrap: word-wrap;
+            color: Theme.muted;
+        }
+        VerticalLayout {
+            spacing: 8px;
+            padding-top: 6px;
+            Button {
+                text: @tr("Créer et partager le dossier « Partage »");
+                primary: true;
+                clicked => { Api.create-default-share(); }
+            }
+            Button {
+                text: @tr("Choisir un dossier existant…");
+                clicked => { Api.add-share(); }
+            }
+            Button {
+                text: @tr("Plus tard");
+                clicked => { Api.skip-first-run(); }
+            }
+        }
+    }
+
+    // Association : comparaison du code
+    if Api.pairing-visible: Modal {
+        title: Api.pairing.incoming ? @tr("{} souhaite s'associer à cet ordinateur", Api.pairing.peer) : @tr("Association avec {}", Api.pairing.peer);
+        Text {
+            text: Api.pairing.waiting ? @tr("En attente de la confirmation sur {}…", Api.pairing.peer) : @tr("Vérifiez que ce code s'affiche aussi sur {} :", Api.pairing.peer);
+            wrap: word-wrap;
+            color: Theme.text;
+        }
+        Rectangle {
+            height: 84px;
+            border-radius: 12px;
+            background: Theme.accent-soft;
+            Text {
+                text: Api.pairing.code;
+                font-size: 44px;
+                font-weight: 700;
+                letter-spacing: 16px;
+                color: Theme.accent;
+                accessible-label: @tr("Code de vérification {}", Api.pairing.code);
+            }
+        }
+        Text {
+            text: @tr("Si les codes sont différents, refusez : un autre appareil tente peut-être de se faire passer pour cet ordinateur.");
+            wrap: word-wrap;
+            color: Theme.muted;
+            font-size: Theme.font-small;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Button {
+                text: Api.pairing.waiting ? @tr("Fermer") : @tr("Refuser");
+                clicked => { Api.pairing-respond(Api.pairing.session, false); }
+            }
+            if !Api.pairing.waiting: Button {
+                text: @tr("Les codes sont identiques");
+                primary: true;
+                clicked => { Api.pairing-respond(Api.pairing.session, true); }
+            }
+        }
+    }
+
+    // Saisie d'un nom
+    if Api.prompt-visible: Modal {
+        title: Api.prompt.title;
+        Text {
+            text: Api.prompt.label;
+            color: Theme.muted;
+        }
+        input := LineEdit {
+            text: Api.prompt.value;
+            accepted => { Api.prompt-done(true, self.text); }
+            init => { self.focus(); self.select-all(); }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Button {
+                text: @tr("Annuler");
+                clicked => { Api.prompt-done(false, ""); }
+            }
+            Button {
+                text: @tr("Valider");
+                primary: true;
+                enabled: input.text != "";
+                clicked => { Api.prompt-done(true, input.text); }
+            }
+        }
+    }
+
+    // Confirmation
+    if Api.confirm-visible: Modal {
+        title: Api.confirm.title;
+        Text {
+            text: Api.confirm.message;
+            wrap: word-wrap;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Button {
+                text: @tr("Annuler");
+                clicked => { Api.confirm-done(false); }
+            }
+            Button {
+                text: Api.confirm.button;
+                primary: true;
+                clicked => { Api.confirm-done(true); }
+            }
+        }
+    }
+
+    // Message temporaire
+    if Api.toast != "": Rectangle {
+        x: 220px + (parent.width - 220px - self.width) / 2;
+        y: parent.height - self.height - 24px;
+        width: min(toast-text.preferred-width + 36px, parent.width - 260px);
+        height: toast-text.preferred-height + 22px;
+        border-radius: 10px;
+        background: Api.toast-error ? Theme.danger : (Theme.dark ? #f6f5f2 : #0f203c);
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000044;
+        toast-text := Text {
+            x: 18px;
+            width: parent.width - 36px;
+            text: Api.toast;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            color: Api.toast-error ? #ffffff : (Theme.dark ? #04132d : #ffffff);
+        }
+    }
+}

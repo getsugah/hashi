@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Hashi
+GenericName=Partage de fichiers en réseau local
+GenericName[en]=Local network file sharing
+Comment=Partager des dossiers et envoyer des fichiers entre les ordinateurs de la maison
+Comment[en]=Share folders and send files between computers on your local network
+Exec=hashi
+Icon=hashi
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=partage;fichiers;réseau;local;transfert;share;files;network;LAN;
+StartupNotify=true
+StartupWMClass=org.hashi.Hashi
+SingleMainWindow=true

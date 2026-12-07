@@ -1,0 +1,28 @@
+// Couleurs de Hashi, dérivées du logo (bleu nuit #04132D, blanc #F6F5F2, bleu glacier #75BAF0).
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // Thème réellement appliqué par les widgets standard, déduit de leur fond. `Palette.color-scheme`
+    // vaut « inconnu » tant que le bureau n'a pas transmis son thème (portail, après le démarrage) :
+    // s'y fier donnait des couleurs claires avec des widgets sombres (texte blanc sur fond clair).
+    out property <bool> dark: widgets-background.to-hsv().value < 0.5;
+    property <color> widgets-background: Palette.background;
+    out property <color> background: dark ? #071a38 : #f3f6fa;
+    out property <color> sidebar: dark ? #04132d : #e6edf6;
+    out property <color> surface: dark ? #0c2246 : #ffffff;
+    out property <color> surface-alt: dark ? #12305c : #eef3f9;
+    out property <color> hover: dark ? #173a6b : #e3ecf7;
+    out property <color> border: dark ? #21406f : #d6dfeb;
+    out property <color> text: dark ? #f6f5f2 : #0f203c;
+    out property <color> muted: dark ? #a7b7d1 : #5a6a83;
+    out property <color> accent: dark ? #75baf0 : #1f6fb2;
+    out property <color> accent-soft: dark ? #1a3c6a : #dbeafa;
+    out property <color> on-accent: dark ? #04132d : #ffffff;
+    out property <color> success: dark ? #6fd3a0 : #1d8753;
+    out property <color> warning: dark ? #f2c46d : #9a6200;
+    out property <color> danger: dark ? #ff8a80 : #c4302b;
+    out property <length> radius: 10px;
+    out property <length> font-small: 12px;
+    out property <length> font-normal: 14px;
+    out property <length> font-title: 22px;
+}

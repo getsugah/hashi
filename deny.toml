@@ -1,0 +1,45 @@
+# Vérification des dépendances : cargo deny check
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = false
+
+[licenses]
+# Licences compatibles avec GPL-3.0-only.
+allow = [
+    "GPL-3.0-only",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "ISC",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "Unlicense",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # Fournisseur crypto écarté (voir docs/DEPENDANCES.md).
+    { name = "aws-lc-rs" },
+    { name = "aws-lc-sys" },
+    { name = "openssl-sys" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+ignore = [
+    # chrono « non maintenu » (avis, pas une vulnérabilité) : dépendance de Slint (i-slint-core),
+    # utilisée aussi pour l'affichage des dates. À revoir à chaque version de Slint.
+    { id = "RUSTSEC-2026-0543", reason = "dépendance transitive de Slint, aucun correctif de sécurité en attente" },
+]
